@@ -15,6 +15,7 @@ class AppSession extends ChangeNotifier {
   int onboardingStep = 0;
   String fullName = '';
   String username = '';
+  String bio = '';
   DateTime? dateOfBirth;
   final Set<String> interests = {};
   String occupation = '';
@@ -101,6 +102,12 @@ class AppSession extends ChangeNotifier {
   void saveProfilePhoto() {
     hasProfilePhoto = true;
     onboardingStep = 4;
+    notifyListeners();
+  }
+
+  void updateProfile({required String name, required String bio}) {
+    fullName = name.trim();
+    this.bio = bio.trim();
     notifyListeners();
   }
 

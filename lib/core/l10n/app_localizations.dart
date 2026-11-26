@@ -922,6 +922,150 @@ abstract class AppLocalizations {
   /// **'Share a moment with your followers'**
   String get postDescription;
 
+  /// No description provided for @mockFeedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Prototype · sample posts only'**
+  String get mockFeedNotice;
+
+  /// No description provided for @samplePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample photo'**
+  String get samplePhoto;
+
+  /// No description provided for @like.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get like;
+
+  /// No description provided for @unlike.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlike'**
+  String get unlike;
+
+  /// No description provided for @moreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get moreOptions;
+
+  /// No description provided for @samplePostMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Post options are sample-only in this prototype.'**
+  String get samplePostMenu;
+
+  /// No description provided for @comments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get comments;
+
+  /// No description provided for @commentsPrototypeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments are not connected in this prototype.'**
+  String get commentsPrototypeNotice;
+
+  /// No description provided for @sharingPrototypeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing is not connected in this prototype.'**
+  String get sharingPrototypeNotice;
+
+  /// No description provided for @likeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} likes'**
+  String likeCount(int count);
+
+  /// No description provided for @myProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'My profile'**
+  String get myProfile;
+
+  /// No description provided for @settingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsLabel;
+
+  /// No description provided for @sampleProfileMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile options are sample-only in this prototype.'**
+  String get sampleProfileMenu;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @shareProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share profile'**
+  String get shareProfile;
+
+  /// No description provided for @followers.
+  ///
+  /// In en, this message translates to:
+  /// **'Followers'**
+  String get followers;
+
+  /// No description provided for @postsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Posts'**
+  String get postsTab;
+
+  /// No description provided for @emptyProfilePosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your first post'**
+  String get emptyProfilePosts;
+
+  /// No description provided for @emptyProfilePostsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Show people who you are.'**
+  String get emptyProfilePostsBody;
+
+  /// No description provided for @createPostAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create post'**
+  String get createPostAction;
+
+  /// No description provided for @createPostPrototypeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Post creation is not connected in this prototype.'**
+  String get createPostPrototypeNotice;
+
+  /// No description provided for @followPrototypeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow actions are sample-only in this prototype.'**
+  String get followPrototypeNotice;
+
+  /// No description provided for @friendRequestPrototypeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend requests are sample-only in this prototype.'**
+  String get friendRequestPrototypeNotice;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
   /// No description provided for @story.
   ///
   /// In en, this message translates to:

@@ -453,6 +453,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postDescription => 'Share a moment with your followers';
 
   @override
+  String get mockFeedNotice => 'Prototype · sample posts only';
+
+  @override
+  String get samplePhoto => 'Sample photo';
+
+  @override
+  String get like => 'Like';
+
+  @override
+  String get unlike => 'Unlike';
+
+  @override
+  String get moreOptions => 'More options';
+
+  @override
+  String get samplePostMenu =>
+      'Post options are sample-only in this prototype.';
+
+  @override
+  String get comments => 'Comments';
+
+  @override
+  String get commentsPrototypeNotice =>
+      'Comments are not connected in this prototype.';
+
+  @override
+  String get sharingPrototypeNotice =>
+      'Sharing is not connected in this prototype.';
+
+  @override
+  String likeCount(int count) {
+    return '$count likes';
+  }
+
+  @override
+  String get myProfile => 'My profile';
+
+  @override
+  String get settingsLabel => 'Settings';
+
+  @override
+  String get sampleProfileMenu =>
+      'Profile options are sample-only in this prototype.';
+
+  @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get shareProfile => 'Share profile';
+
+  @override
+  String get followers => 'Followers';
+
+  @override
+  String get postsTab => 'Posts';
+
+  @override
+  String get emptyProfilePosts => 'Share your first post';
+
+  @override
+  String get emptyProfilePostsBody => 'Show people who you are.';
+
+  @override
+  String get createPostAction => 'Create post';
+
+  @override
+  String get createPostPrototypeNotice =>
+      'Post creation is not connected in this prototype.';
+
+  @override
+  String get followPrototypeNotice =>
+      'Follow actions are sample-only in this prototype.';
+
+  @override
+  String get friendRequestPrototypeNotice =>
+      'Friend requests are sample-only in this prototype.';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
   String get story => 'Story';
 
   @override

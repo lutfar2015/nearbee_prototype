@@ -9,6 +9,8 @@ import 'features/auth/domain/app_session.dart';
 import 'features/auth/presentation/auth_pages.dart';
 import 'features/discover/presentation/discover_page.dart';
 import 'features/discover/presentation/recent_nearby_page.dart';
+import 'features/feed/presentation/feed_page.dart';
+import 'features/profile/presentation/profile_page.dart';
 
 String _firstIncompleteStep() => switch (appSession.onboardingStep) {
   0 => '/onboarding/details',
@@ -37,7 +39,7 @@ final appRouter = GoRouter(
               path.startsWith('/discover') ||
               path == '/feed' ||
               path == '/notifications' ||
-              path == '/me'
+              path.startsWith('/me')
           ? '/welcome'
           : null;
     }
@@ -54,7 +56,7 @@ final appRouter = GoRouter(
     if (path.startsWith('/discover') ||
         path == '/feed' ||
         path == '/notifications' ||
-        path == '/me') {
+        path.startsWith('/me')) {
       if (!appSession.emailVerified) return '/verify';
       if (!appSession.onboarded) return _firstIncompleteStep();
     }
@@ -131,8 +133,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/feed',
-              builder: (context, state) =>
-                  PlaceholderPage(title: AppLocalizations.of(context)!.feedTab),
+              builder: (context, state) => const FeedPage(),
             ),
           ],
         ),
@@ -160,9 +161,13 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/me',
-              builder: (context, state) => PlaceholderPage(
-                title: AppLocalizations.of(context)!.profileTab,
-              ),
+              builder: (context, state) => const ProfilePage(),
+              routes: [
+                GoRoute(
+                  path: 'edit',
+                  builder: (context, state) => const EditProfilePage(),
+                ),
+              ],
             ),
           ],
         ),
@@ -181,7 +186,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/u/:username',
       builder: (context, state) =>
-          PlaceholderPage(title: AppLocalizations.of(context)!.profileTab),
+          ProfilePage(username: state.pathParameters['username']),
     ),
   ],
 );
@@ -220,7 +225,10 @@ class AppNavigationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: navigationShell,
+    body: TickerMode(
+      enabled: navigationShell.currentIndex == 0,
+      child: navigationShell,
+    ),
     bottomNavigationBar: SafeArea(
       top: false,
       child: Padding(
