@@ -1,0 +1,30 @@
+[
+  {
+    "id": "person-01",
+    "username": "maya.rahman",
+    "name": "Maya Rahman",
+    "avatar": null,
+    "occupation": "Designer",
+    "interests": ["Design", "Coffee", "Photography", "Travel"],
+    "sharedInterestCount": 2,
+    "hasActiveStory": true,
+    "verified": false,
+    "isFriend": false,
+    "isFollowing": false,
+    "relevanceRank": 1
+  },
+  {
+    "id": "person-02",
+    "username": "samir.h",
+    "name": "Samir Hasan",
+    "avatar": null,
+    "occupation": "Engineer",
+    "interests": ["Music", "Technology", "Running"],
+    "sharedInterestCount": 1,
+    "hasActiveStory": false,
+    "verified": true,
+    "isFriend": true,
+    "isFollowing": true,
+    "relevanceRank": 2
+  }
+]
