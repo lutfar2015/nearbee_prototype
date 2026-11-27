@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import { hashRefreshToken, hashVerificationCode } from '../src/auth/crypto.js';
 import { PostgresAuthStore } from '../src/auth/store.js';
 import { ProfileError, ProfileService } from '../src/profile/service.js';
+import { PostgresDiscoveryStore } from '../src/discovery/store.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const integration = describe.skipIf(!databaseUrl);
@@ -13,7 +14,9 @@ integration('PostgreSQL identity and profile persistence', () => {
   const pool = new Pool({ connectionString: databaseUrl });
   const authStore = new PostgresAuthStore(pool);
   const profiles = new ProfileService(pool);
+  const discovery = new PostgresDiscoveryStore(pool);
   let userId = '';
+  let nearbyUserId = '';
   const email = `integration-${randomUUID()}@example.test`;
   const verificationCode = '246810';
   const pepper = 'integration-otp-pepper-with-more-than-32-characters';
@@ -23,6 +26,9 @@ integration('PostgreSQL identity and profile persistence', () => {
   });
 
   afterAll(async () => {
+    if (nearbyUserId) {
+      await pool.query('DELETE FROM app_users WHERE id = $1', [nearbyUserId]);
+    }
     if (userId) await pool.query('DELETE FROM app_users WHERE id = $1', [userId]);
     await pool.end();
   });
@@ -116,5 +122,73 @@ integration('PostgreSQL identity and profile persistence', () => {
         },
       ),
     ).rejects.toBeInstanceOf(ProfileError);
+  });
+
+  it('stores viewer-only day history and suppresses blocked profiles', async () => {
+    const nearbyEmail = `nearby-${randomUUID()}@example.test`;
+    const nearbyAccount = await authStore.createPendingAccount(
+      nearbyEmail,
+      'test-password-hash',
+      hashVerificationCode(nearbyEmail, verificationCode, pepper),
+      new Date(Date.now() + 10 * 60 * 1000),
+    );
+    if (!nearbyAccount) throw new Error('Nearby test account was not created');
+    nearbyUserId = nearbyAccount.id;
+    await pool.query(
+      'UPDATE app_users SET email_verified_at = now() WHERE id = $1',
+      [nearbyUserId],
+    );
+    await profiles.saveOnboardingProfile(
+      {
+        id: nearbyUserId,
+        email: nearbyEmail,
+        emailVerified: true,
+        sessionId: randomUUID(),
+      },
+      {
+        username: `nearby.${nearbyUserId.slice(0, 8)}`,
+        fullName: 'Nearby Test',
+        dateOfBirth: '2000-01-01',
+        showGender: false,
+        bio: '',
+        interests: ['Travel', 'Music', 'Art'],
+        socialLinks: {},
+      },
+    );
+    await pool.query('UPDATE user_profiles SET avatar_url = $2 WHERE user_id = $1', [
+      nearbyUserId,
+      'https://cdn.example.test/avatar.webp',
+    ]);
+    await discovery.setAvailability(userId, {
+      mode: 'available',
+      pauseUntil: null,
+    });
+    await discovery.setAvailability(nearbyUserId, {
+      mode: 'available',
+      pauseUntil: null,
+    });
+
+    const eligible = await discovery.getEligibleProfiles(userId, [nearbyUserId]);
+    expect(eligible).toHaveLength(1);
+    expect(Object.keys(eligible[0] ?? {})).not.toContain('latitude');
+    expect(Object.keys(eligible[0] ?? {})).not.toContain('longitude');
+
+    await discovery.recordRecentlyNearby(userId, [nearbyUserId]);
+    await expect(discovery.listRecentlyNearby(userId)).resolves.toMatchObject([
+      { profile: { id: nearbyUserId }, dayLabel: 'Today' },
+    ]);
+    await expect(discovery.listRecentlyNearby(nearbyUserId)).resolves.toEqual(
+      [],
+    );
+
+    await pool.query(
+      'INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)',
+      [nearbyUserId, userId],
+    );
+    await expect(
+      discovery.getEligibleProfiles(userId, [nearbyUserId]),
+    ).resolves.toEqual([]);
+    await expect(discovery.listRecentlyNearby(userId)).resolves.toEqual([]);
+    await discovery.clearRecentlyNearby(userId);
   });
 });

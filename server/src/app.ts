@@ -9,6 +9,8 @@ import type { AuthService } from './auth/service.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { ProfileService } from './profile/service.js';
 import { registerProfileRoutes } from './profile/routes.js';
+import type { DiscoveryService } from './discovery/service.js';
+import { registerDiscoveryRoutes } from './discovery/routes.js';
 
 export interface Dependencies {
   config: AppConfig;
@@ -16,6 +18,7 @@ export interface Dependencies {
   redis: Pick<Redis, 'ping'>;
   auth?: AuthService;
   profiles?: ProfileService;
+  discovery?: DiscoveryService;
   rateLimitRedis?: Redis;
 }
 
@@ -25,6 +28,7 @@ export async function buildApp({
   redis,
   auth,
   profiles,
+  discovery,
   rateLimitRedis,
 }: Dependencies): Promise<FastifyInstance> {
   const app = Fastify({
@@ -42,6 +46,8 @@ export async function buildApp({
           'req.body.otp',
           'req.body.lat',
           'req.body.lng',
+          'req.body.latitude',
+          'req.body.longitude',
           'req.body.accuracy',
         ],
         censor: '[REDACTED]',
@@ -66,6 +72,7 @@ export async function buildApp({
   app.get('/health/live', async () => ({ status: 'ok' }));
   if (auth) await registerAuthRoutes(app, auth);
   if (auth && profiles) await registerProfileRoutes(app, auth, profiles);
+  if (auth && discovery) await registerDiscoveryRoutes(app, auth, discovery);
 
   app.get('/health/ready', async (_request, reply) => {
     try {
