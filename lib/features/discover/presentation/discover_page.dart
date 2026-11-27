@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/nb_theme.dart';
 import '../../../core/widgets/nb_components.dart';
+import '../../auth/data/api_auth_gateway.dart';
 import '../../auth/domain/app_session.dart';
 import '../../relationships/domain/relationship_state.dart';
 import '../domain/discovery_state.dart';
@@ -21,7 +23,7 @@ class DiscoverPage extends ConsumerStatefulWidget {
 }
 
 class _DiscoverPageState extends ConsumerState<DiscoverPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _orbit = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 33),
@@ -30,6 +32,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!appSession.mockLocationGranted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -42,7 +45,31 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshLocationAccess());
+    }
+  }
+
+  Future<void> _refreshLocationAccess() async {
+    if (!appSession.locationPermissionHandled) return;
+    final granted = await appSession.refreshLocationPermission();
+    if (granted && mounted) {
+      await ref.read(discoveryControllerProvider.notifier).refreshNearby();
+    } else if (!granted &&
+        appSession.authGateway is ApiAuthGateway &&
+        mounted &&
+        ref.read(discoveryControllerProvider).availability ==
+            AvailabilityMode.available) {
+      final controller = ref.read(discoveryControllerProvider.notifier);
+      await controller.setAvailability(AvailabilityMode.invisible);
+      controller.showPreviewState(DiscoveryViewState.locationDenied);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _orbit.dispose();
     super.dispose();
   }
@@ -107,8 +134,13 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage>
                       ),
                       if (state.viewState == DiscoveryViewState.locationDenied)
                         _LocationDeniedState(
-                          onOpenSettings: () =>
-                              showNbToast(context, strings.openSettings),
+                          onOpenSettings: () async {
+                            final opened = await appSession
+                                .openLocationSettings();
+                            if (!opened && context.mounted) {
+                              showNbToast(context, strings.openSettings);
+                            }
+                          },
                         )
                       else if (state.viewState == DiscoveryViewState.error)
                         NbErrorState(

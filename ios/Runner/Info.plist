@@ -26,6 +26,11 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NearBee uses your location only to find people within 1 km. Others never see where you are.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>NearBeeDiscovery</key>
+		<string>NearBee needs precise location while Discover is active. Others never see where you are.</string>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Choose a profile photo for your NearBee account.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

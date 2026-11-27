@@ -69,9 +69,10 @@ credentials are for development only.
 
 ## Implementation boundaries
 
-- OAuth, password reset, profile photo upload, notification permission and location permission are not integrated. Discovery requires a completed, verified profile with an uploaded avatar, so current accounts cannot be surfaced until media upload exists.
+- OAuth, password reset, profile photo upload and notification permission are not integrated. Discovery requires a completed, verified profile with an uploaded avatar, so current accounts cannot be surfaced until media upload exists.
 - The API-facing `NearbyProfile` and mobile `DiscoveryRepository` contain no coordinates, proximity measurements or bearing. The backend accepts precise coordinates only in the authenticated, write-only heartbeat and immediately coarsens them; it never returns anyone's position.
-- Flutter availability, nearby/recent results, history clearing and discovery updates still use an in-memory mock repository. There is no mobile discovery HTTP/location adapter or Socket.IO `discovery:update` implementation yet.
+- With `NEARBEE_API_BASE_URL`, Flutter uses the API for availability, presence, nearby/recent results and history clearing, and requests foreground-only precise location on the onboarding consent screen. Unconfigured debug builds keep fixture behavior; non-debug builds without an API use an unavailable repository rather than fixtures.
+- Discovery refreshes over authenticated HTTP every 15 seconds; Socket.IO `discovery:update` events and reconnection handling are not implemented yet.
 - Feed and Profile render fixture-backed prototypes; their social actions are local or informational only. Search, Notifications, Messages, Settings, and other unfinished destinations remain placeholders.
 - The API now has auth, profile and discovery foundations, but does not yet expose follow/friend/block/report actions, content/feed/comments, messaging, notifications, search, admin or account deletion. OAuth and password reset remain unimplemented. The mobile app's Feed, Profile social actions, and Discover still use fixtures.
 

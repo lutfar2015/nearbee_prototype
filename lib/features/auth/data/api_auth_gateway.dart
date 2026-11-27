@@ -144,6 +144,12 @@ class ApiAuthGateway implements AuthGateway {
     );
   }
 
+  Future<Map<String, dynamic>> authenticatedRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) => _request(method, path, body: body, authenticated: true);
+
   @override
   Future<void> logout() async {
     final accessToken = await _storage.read(_accessToken);

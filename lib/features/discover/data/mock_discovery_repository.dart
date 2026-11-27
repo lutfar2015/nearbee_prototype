@@ -201,6 +201,12 @@ class MockDiscoveryRepository implements DiscoveryRepository {
   final List<NearbyProfile> _profiles;
   final _updates = StreamController<List<NearbyProfile>>.broadcast();
   bool _recentCleared = false;
+  AvailabilityMode _availability = AvailabilityMode.available;
+  DateTime? _pauseUntil;
+
+  @override
+  Future<AvailabilitySnapshot> fetchAvailability() async =>
+      AvailabilitySnapshot(mode: _availability, pauseUntil: _pauseUntil);
 
   @override
   Future<List<NearbyProfile>> fetchNearby() async =>
@@ -222,7 +228,10 @@ class MockDiscoveryRepository implements DiscoveryRepository {
   Future<void> setAvailability(
     AvailabilityMode mode, {
     DateTime? pauseUntil,
-  }) async {}
+  }) async {
+    _availability = mode;
+    _pauseUntil = mode == AvailabilityMode.paused ? pauseUntil : null;
+  }
 
   @override
   Stream<List<NearbyProfile>> get updates => _updates.stream;
@@ -231,5 +240,6 @@ class MockDiscoveryRepository implements DiscoveryRepository {
     _updates.add(List<NearbyProfile>.unmodifiable(profiles));
   }
 
+  @override
   Future<void> dispose() => _updates.close();
 }

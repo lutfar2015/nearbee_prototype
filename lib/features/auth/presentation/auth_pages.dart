@@ -923,8 +923,27 @@ class _PermissionPrimingPageState extends State<PermissionPrimingPage> {
                     ? null
                     : () async {
                         if (_onLocationPage) {
-                          _locationGranted = true;
-                          setState(() => _onLocationPage = false);
+                          setState(() {
+                            _busy = true;
+                            _error = null;
+                          });
+                          try {
+                            _locationGranted = await appSession
+                                .requestLocationPermission();
+                            if (_locationGranted && mounted) {
+                              setState(() => _onLocationPage = false);
+                            } else if (mounted) {
+                              setState(() {
+                                _error = strings.locationOffBody;
+                              });
+                            }
+                          } catch (error) {
+                            if (mounted) {
+                              setState(() => _error = _authErrorMessage(error));
+                            }
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
                         } else {
                           await _finish(context);
                         }

@@ -1,6 +1,8 @@
 import '../domain/nearby_profile.dart';
 
 abstract interface class DiscoveryRepository {
+  Future<AvailabilitySnapshot> fetchAvailability();
+
   Future<void> setAvailability(AvailabilityMode mode, {DateTime? pauseUntil});
 
   /// Presence is deliberately a command without coordinates: location is not
@@ -11,4 +13,5 @@ abstract interface class DiscoveryRepository {
   Future<List<RecentProfile>> fetchRecent();
   Future<void> clearRecent();
   Stream<List<NearbyProfile>> get updates;
+  Future<void> dispose();
 }

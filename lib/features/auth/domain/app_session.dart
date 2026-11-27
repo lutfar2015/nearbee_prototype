@@ -4,6 +4,7 @@ import 'dart:io';
 
 import '../data/api_auth_gateway.dart';
 import '../data/auth_gateway.dart';
+import '../../../core/location/nearby_location.dart';
 
 class AppSession extends ChangeNotifier {
   AppSession({AuthGateway? authGateway})
@@ -13,6 +14,7 @@ class AppSession extends ChangeNotifier {
   }
 
   final AuthGateway authGateway;
+  final NearbyLocationService _locationService = NearbyLocationService();
   late final Future<void> ready;
   static const _ageGateKey = 'nearbee.age_gate_locked_until';
   bool ageGateLocked = false;
@@ -70,7 +72,13 @@ class AppSession extends ChangeNotifier {
         email = authGateway.email ?? '';
         if (restoredEmailVerified) {
           final profile = await authGateway.loadProfile();
-          if (profile != null) _applyProfile(profile);
+          if (profile != null) {
+            _applyProfile(profile);
+            if (authGateway is ApiAuthGateway) {
+              locationPermissionHandled = true;
+              mockLocationGranted = await _locationService.hasPermission();
+            }
+          }
         }
       }
     } catch (error) {
@@ -175,6 +183,32 @@ class AppSession extends ChangeNotifier {
 
   Future<void> resendVerification(String email) =>
       authGateway.resendVerification(email);
+
+  Future<bool> requestLocationPermission() async {
+    final granted = authGateway is MockAuthGateway
+        ? true
+        : authGateway is ApiAuthGateway
+        ? await _locationService.requestPermission()
+        : false;
+    locationPermissionHandled = true;
+    mockLocationGranted = granted;
+    notifyListeners();
+    return granted;
+  }
+
+  Future<bool> refreshLocationPermission() async {
+    final granted = authGateway is ApiAuthGateway
+        ? await _locationService.hasPermission()
+        : mockLocationGranted;
+    locationPermissionHandled = true;
+    mockLocationGranted = granted;
+    notifyListeners();
+    return granted;
+  }
+
+  Future<bool> openLocationSettings() => authGateway is ApiAuthGateway
+      ? _locationService.openAppSettings()
+      : Future.value(false);
 
   void saveBasicDetails({
     required String name,
