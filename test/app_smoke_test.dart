@@ -4,6 +4,24 @@ import 'package:nearbee/app.dart';
 import 'package:nearbee/features/auth/domain/app_session.dart';
 
 void main() {
+  testWidgets('splash reveals the NearBee mark before continuing', (
+    tester,
+  ) async {
+    appSession.signOut();
+    await tester.pumpWidget(const NearBeeApp());
+
+    expect(find.byKey(const ValueKey('nearbee-flight-path')), findsOneWidget);
+    expect(find.text('nearbee'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.text('Create account'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(find.text('Create account'), findsOneWidget);
+  });
+
   testWidgets('mock registration and onboarding reach Discover', (
     tester,
   ) async {

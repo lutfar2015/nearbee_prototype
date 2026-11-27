@@ -40,24 +40,38 @@ class _SplashPageState extends State<SplashPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: FadeTransition(
-        opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _NearBeeMark(size: 72),
-            const SizedBox(height: 16),
-            Text(
-              'nearbee',
-              style: context.nbText.title.copyWith(letterSpacing: -0.5),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Scaffold(
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final progress = reduceMotion
+                ? 1.0
+                : Curves.easeOutCubic.transform(_controller.value);
+            return Opacity(
+              opacity: progress,
+              child: Transform.translate(
+                offset: Offset(0, (1 - progress) * 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _NearBeeMark(size: 72, progress: progress),
+                    const SizedBox(height: 16),
+                    Text(
+                      'nearbee',
+                      style: context.nbText.title.copyWith(letterSpacing: -0.5),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class WelcomePage extends StatelessWidget {
@@ -964,51 +978,85 @@ class _OrDivider extends StatelessWidget {
 }
 
 class _NearBeeMark extends StatelessWidget {
-  const _NearBeeMark({required this.size});
+  const _NearBeeMark({required this.size, required this.progress});
   final double size;
+  final double progress;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
+    key: const ValueKey('nearbee-flight-path'),
     dimension: size,
-    child: CustomPaint(
-      painter: _MarkPainter(
-        context.nbColors.textPrimary,
-        context.nbColors.accent,
+    child: ExcludeSemantics(
+      child: CustomPaint(
+        painter: _MarkPainter(
+          context.nbColors.textPrimary,
+          context.nbColors.accent,
+          progress,
+        ),
       ),
     ),
   );
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter(this.ink, this.signal);
+  const _MarkPainter(this.ink, this.signal, this.progress);
   final Color ink;
   final Color signal;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final outerRadius = size.width * 0.38;
-    final innerRadius = size.width * 0.23;
-    final stroke = Paint()
-      ..color = ink
+    final radius = size.width * 0.34;
+    final strokeWidth = size.width * 0.062;
+    const startAngle = -math.pi / 4;
+    const sweepAngle = -4.65;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final trail = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.035;
-    canvas.drawCircle(center, outerRadius, stroke);
-    canvas.drawCircle(
-      center,
-      innerRadius,
-      stroke..strokeWidth = size.width * 0.018,
-    );
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    for (final (start, end, opacity) in [
+      (0.0, 0.34, 1.0),
+      (0.34, 0.68, 0.52),
+      (0.68, 1.0, 0.24),
+    ]) {
+      final visibleEnd = math.min(end, progress);
+      if (visibleEnd <= start) continue;
+      trail.color = ink.withValues(alpha: opacity);
+      canvas.drawArc(
+        bounds,
+        startAngle + sweepAngle * start,
+        sweepAngle * (visibleEnd - start),
+        false,
+        trail,
+      );
+    }
+
     final dot = Offset(
-      center.dx + outerRadius * math.cos(-math.pi / 4),
-      center.dy + outerRadius * math.sin(-math.pi / 4),
+      center.dx + radius * math.cos(startAngle),
+      center.dy + radius * math.sin(startAngle),
     );
-    canvas.drawCircle(dot, size.width * 0.075, Paint()..color = signal);
+    canvas.drawCircle(
+      dot,
+      size.width * 0.095,
+      Paint()
+        ..color = signal.withValues(alpha: progress)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.11),
+    );
+    canvas.drawCircle(
+      dot,
+      size.width * 0.095,
+      Paint()..color = signal.withValues(alpha: progress),
+    );
   }
 
   @override
   bool shouldRepaint(covariant _MarkPainter oldDelegate) =>
-      oldDelegate.ink != ink || oldDelegate.signal != signal;
+      oldDelegate.ink != ink ||
+      oldDelegate.signal != signal ||
+      oldDelegate.progress != progress;
 }
 
 class _OrbitArtwork extends StatelessWidget {
