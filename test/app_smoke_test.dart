@@ -7,7 +7,7 @@ void main() {
   testWidgets('splash reveals the NearBee mark before continuing', (
     tester,
   ) async {
-    appSession.signOut();
+    await appSession.signOut();
     await tester.pumpWidget(const NearBeeApp());
 
     expect(find.byKey(const ValueKey('nearbee-flight-path')), findsOneWidget);
@@ -25,7 +25,7 @@ void main() {
   testWidgets('mock registration and onboarding reach Discover', (
     tester,
   ) async {
-    appSession.signOut();
+    await appSession.signOut();
     appSession.mockLocationGranted = false;
     await tester.pumpWidget(const NearBeeApp());
     await tester.pump(const Duration(milliseconds: 1300));

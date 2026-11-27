@@ -23,3 +23,50 @@ jobs:
       - run: dart format --set-exit-if-changed lib test tool
       - run: flutter analyze
       - run: flutter test
+      - run: flutter build apk --debug
+
+  ios-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --simulator --no-codesign
+
+  api-checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: nearbee
+          POSTGRES_PASSWORD: nearbee-test-only
+          POSTGRES_DB: nearbee
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nearbee -d nearbee"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://nearbee:nearbee-test-only@localhost:5432/nearbee
+      TEST_DATABASE_URL: postgres://nearbee:nearbee-test-only@localhost:5432/nearbee
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm test
+      - run: npm run build

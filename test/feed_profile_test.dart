@@ -4,9 +4,10 @@ import 'package:nearbee/app.dart';
 import 'package:nearbee/features/auth/domain/app_session.dart';
 
 void main() {
-  setUp(() {
-    appSession.signOut();
-    appSession.signIn();
+  setUp(() async {
+    await appSession.ready;
+    await appSession.signOut();
+    await appSession.signIn('person@example.test', 'a-very-safe-password');
     appSession.saveBasicDetails(
       name: 'Sample Tester',
       handle: 'sample.tester',
@@ -15,7 +16,7 @@ void main() {
     appSession.saveInterests(['Music', 'Art', 'Travel']);
     appSession.saveOccupation('Designer');
     appSession.saveProfilePhoto();
-    appSession.finishOnboarding(locationGranted: true);
+    await appSession.finishOnboarding(locationGranted: true);
   });
 
   testWidgets('Feed shows sample posts and supports likes and profile links', (
@@ -25,13 +26,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    appRouter.go('/splash');
+    appRouter.go('/feed');
     await tester.pumpWidget(const NearBeeApp());
-    await tester.pump(const Duration(milliseconds: 1300));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.bySemanticsLabel('Feed'));
     await tester.pumpAndSettle();
-
+    expect(appSession.onboarded, isTrue);
     expect(find.text('Prototype · sample posts only'), findsOneWidget);
     expect(find.textContaining('A slow morning'), findsOneWidget);
     expect(find.text('24 likes'), findsOneWidget);
@@ -57,13 +55,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    appRouter.go('/splash');
+    appRouter.go('/me');
     await tester.pumpWidget(const NearBeeApp());
-    await tester.pump(const Duration(milliseconds: 1300));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
-
+    expect(appSession.onboarded, isTrue);
     expect(find.text('Sample Tester'), findsOneWidget);
     expect(find.text('Share your first post'), findsOneWidget);
     await tester.tap(find.text('Edit profile'));

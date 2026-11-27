@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/nb_theme.dart';
 import '../../../core/widgets/nb_components.dart';
+import '../data/auth_gateway.dart';
 import '../domain/app_session.dart';
 
 class SplashPage extends StatefulWidget {
@@ -27,7 +28,8 @@ class _SplashPageState extends State<SplashPage>
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1200), () {
+    _timer = Timer(const Duration(milliseconds: 1200), () async {
+      await appSession.ready;
       if (mounted) context.go(appSession.onboarded ? '/discover' : '/welcome');
     });
   }
@@ -114,6 +116,16 @@ class WelcomePage extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (appSession.authRestoreFailed) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Your saved session could not be restored. Check your connection and try again.',
+                      style: context.nbText.caption.copyWith(
+                        color: context.nbColors.error,
+                      ),
+                      textAlign: TextAlign.start,
+                    ),
+                  ],
                   const SizedBox(height: 28),
                   NbButton(
                     label: strings.createAccount,
@@ -154,6 +166,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _showPassword = false;
+  bool _busy = false;
   String? _error;
 
   @override
@@ -169,19 +182,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
     return _AuthPage(
       title: strings.detailsTitle,
       children: [
-        _SocialSignIn(
-          onSelected: () {
-            appSession.signIn();
-            context.go('/onboarding/details');
-          },
-        ),
-        const _OrDivider(),
         NbTextInput(
           label: strings.email,
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          errorText: _error,
         ),
         const SizedBox(height: 16),
         NbTextInput(
@@ -189,6 +194,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           controller: _password,
           obscureText: !_showPassword,
           textInputAction: TextInputAction.done,
+          errorText: _error,
           suffix: IconButton(
             tooltip: _showPassword ? 'Hide password' : 'Show password',
             onPressed: () => setState(() => _showPassword = !_showPassword),
@@ -208,17 +214,31 @@ class _RegistrationPageState extends State<RegistrationPage> {
           const SizedBox(height: 20),
         NbButton(
           label: strings.continueLabel,
-          onPressed: () async {
-            final email = _email.text.trim();
-            if (!email.contains('@') || _password.text.length < 10) {
-              setState(
-                () => _error = 'Enter a valid email and a password with at least 10 characters.',
-              );
-              return;
-            }
-            appSession.startEmailRegistration();
-            context.go('/verify');
-          },
+          onPressed: _busy
+              ? null
+              : () async {
+                  final email = _email.text.trim();
+                  if (!email.contains('@') || _password.text.length < 10) {
+                    setState(
+                      () => _error = 'Enter a valid email and a password with at least 10 characters.',
+                    );
+                    return;
+                  }
+                  setState(() {
+                    _busy = true;
+                    _error = null;
+                  });
+                  try {
+                    await appSession.register(email, _password.text);
+                    if (context.mounted) context.go('/verify');
+                  } catch (error) {
+                    if (context.mounted) {
+                      setState(() => _error = _authErrorMessage(error));
+                    }
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
         ),
       ],
     );
@@ -235,6 +255,8 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -253,6 +275,7 @@ class _LoginPageState extends State<LoginPage> {
           label: strings.email,
           controller: _email,
           keyboardType: TextInputType.emailAddress,
+          errorText: _error,
         ),
         const SizedBox(height: 16),
         NbTextInput(
@@ -269,18 +292,32 @@ class _LoginPageState extends State<LoginPage> {
         ),
         NbButton(
           label: strings.logIn,
-          onPressed: () {
-            appSession.signIn();
-            context.go('/onboarding/details');
-          },
-        ),
-        const SizedBox(height: 20),
-        const _OrDivider(),
-        _SocialSignIn(
-          onSelected: () {
-            appSession.signIn();
-            context.go('/onboarding/details');
-          },
+          onPressed: _busy
+              ? null
+              : () async {
+                  setState(() {
+                    _busy = true;
+                    _error = null;
+                  });
+                  try {
+                    await appSession.signIn(_email.text.trim(), _password.text);
+                    if (context.mounted) {
+                      context.go(
+                        appSession.onboarded
+                            ? '/discover'
+                            : appSession.emailVerified
+                            ? '/onboarding/details'
+                            : '/verify',
+                      );
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      setState(() => _error = _authErrorMessage(error));
+                    }
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
         ),
         Center(
           child: TextButton(
@@ -325,6 +362,7 @@ class UnderageBlockPage extends StatelessWidget {
 class _VerifyEmailPageState extends State<VerifyEmailPage> {
   final _code = TextEditingController();
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -355,17 +393,47 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
         const SizedBox(height: 20),
         NbButton(
           label: strings.continueLabel,
-          onPressed: () {
-            if (_code.text.trim().length != 6) {
-              setState(() => _error = strings.invalidVerificationCode);
-              return;
-            }
-            appSession.verifyEmail();
-            context.go('/onboarding/details');
-          },
+          onPressed: _busy
+              ? null
+              : () async {
+                  if (_code.text.trim().length != 6) {
+                    setState(() => _error = strings.invalidVerificationCode);
+                    return;
+                  }
+                  setState(() {
+                    _busy = true;
+                    _error = null;
+                  });
+                  try {
+                    await appSession.verifyEmail(_code.text.trim());
+                    if (context.mounted) context.go('/onboarding/details');
+                  } catch (error) {
+                    if (context.mounted) {
+                      setState(() => _error = _authErrorMessage(error));
+                    }
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
         ),
         Center(
-          child: TextButton(onPressed: () {}, child: Text(strings.resendCode)),
+          child: TextButton(
+            onPressed: _busy
+                ? null
+                : () async {
+                    try {
+                      await appSession.resendVerification(appSession.email);
+                      if (context.mounted) {
+                        showNbToast(context, strings.resendCode);
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        setState(() => _error = _authErrorMessage(error));
+                      }
+                    }
+                  },
+            child: Text(strings.resendCode),
+          ),
         ),
       ],
     );
@@ -758,6 +826,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           enabled: _photoSelected,
           onPressed: _photoSelected
               ? () {
+                  appSession.setProfileBio(_bio.text);
                   appSession.saveProfilePhoto();
                   context.go('/onboarding/permissions');
                 }
@@ -778,6 +847,23 @@ class PermissionPrimingPage extends StatefulWidget {
 class _PermissionPrimingPageState extends State<PermissionPrimingPage> {
   bool _onLocationPage = true;
   bool _locationGranted = false;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _finish(BuildContext context) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await appSession.finishOnboarding(locationGranted: _locationGranted);
+      if (context.mounted) context.go('/discover');
+    } catch (error) {
+      if (context.mounted) setState(() => _error = _authErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -820,32 +906,40 @@ class _PermissionPrimingPageState extends State<PermissionPrimingPage> {
                   ),
                 ),
               ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: context.nbText.caption.copyWith(
+                    color: context.nbColors.error,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const Spacer(),
               NbButton(
                 label: _onLocationPage ? strings.allow : strings.finish,
-                onPressed: () {
-                  if (_onLocationPage) {
-                    _locationGranted = true;
-                    setState(() => _onLocationPage = false);
-                  } else {
-                    appSession.finishOnboarding(
-                      locationGranted: _locationGranted,
-                    );
-                    context.go('/discover');
-                  }
-                },
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (_onLocationPage) {
+                          _locationGranted = true;
+                          setState(() => _onLocationPage = false);
+                        } else {
+                          await _finish(context);
+                        }
+                      },
               ),
               TextButton(
-                onPressed: () {
-                  if (_onLocationPage) {
-                    setState(() => _onLocationPage = false);
-                  } else {
-                    appSession.finishOnboarding(
-                      locationGranted: _locationGranted,
-                    );
-                    context.go('/discover');
-                  }
-                },
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (_onLocationPage) {
+                          setState(() => _onLocationPage = false);
+                        } else {
+                          await _finish(context);
+                        }
+                      },
                 child: Text(strings.notNow),
               ),
             ],
@@ -931,50 +1025,23 @@ class _FormPage extends StatelessWidget {
   );
 }
 
-class _SocialSignIn extends StatelessWidget {
-  const _SocialSignIn({required this.onSelected});
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      NbButton(
-        label: AppLocalizations.of(context)!.signInApple,
-        variant: NbButtonVariant.secondary,
-        icon: Icons.apple,
-        onPressed: onSelected,
-      ),
-      const SizedBox(height: 12),
-      NbButton(
-        label: AppLocalizations.of(context)!.signInGoogle,
-        variant: NbButtonVariant.secondary,
-        icon: Icons.g_mobiledata,
-        onPressed: onSelected,
-      ),
-    ],
-  );
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.symmetric(vertical: 20),
-    child: Row(
-      children: [
-        Expanded(child: Divider(color: context.nbColors.borderSubtle)),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-          child: Text(
-            AppLocalizations.of(context)!.or,
-            style: context.nbText.caption,
-          ),
-        ),
-        Expanded(child: Divider(color: context.nbColors.borderSubtle)),
-      ],
-    ),
-  );
+String _authErrorMessage(Object error) {
+  if (error is AuthGatewayException) {
+    return switch (error.message) {
+      'email_exists' => 'An account with this email already exists.',
+      'invalid_credentials' => 'The email or password is incorrect.',
+      'email_delivery_unavailable' =>
+        'We could not send a verification email. Try again shortly.',
+      'invalid_or_expired_code' =>
+        'That code has expired or is incorrect. Try again.',
+      'invalid_refresh_token' ||
+      'invalid_access_token' => 'Your session expired. Please sign in again.',
+      _ when error.message.startsWith('Authentication is not configured') =>
+        error.message,
+      _ => 'We could not complete that request. Check your connection and try again.',
+    };
+  }
+  return 'We could not complete that request. Check your connection and try again.';
 }
 
 class _NearBeeMark extends StatelessWidget {

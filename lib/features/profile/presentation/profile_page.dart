@@ -261,6 +261,8 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   late final _name = TextEditingController(text: appSession.fullName);
   late final _bio = TextEditingController(text: appSession.bio);
+  bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -295,6 +297,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     hint: strings.bioHint,
                     controller: _bio,
                     maxLines: 3,
+                    errorText: _error,
                   ),
                 ],
               ),
@@ -303,10 +306,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 16),
               child: NbButton(
                 label: strings.saveChanges,
-                onPressed: () {
-                  appSession.updateProfile(name: _name.text, bio: _bio.text);
-                  context.pop();
-                },
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        setState(() {
+                          _saving = true;
+                          _error = null;
+                        });
+                        try {
+                          await appSession.updateProfile(
+                            name: _name.text,
+                            bio: _bio.text,
+                          );
+                          if (context.mounted) context.pop();
+                        } catch (_) {
+                          if (context.mounted) {
+                            setState(
+                              () => _error = 'Could not save your profile. Check your connection and try again.',
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _saving = false);
+                        }
+                      },
               ),
             ),
           ],

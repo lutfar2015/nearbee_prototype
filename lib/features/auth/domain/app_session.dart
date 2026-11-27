@@ -2,28 +2,87 @@ import 'package:flutter/foundation.dart';
 
 import 'dart:io';
 
+import '../data/api_auth_gateway.dart';
+import '../data/auth_gateway.dart';
+
 class AppSession extends ChangeNotifier {
-  AppSession() {
+  AppSession({AuthGateway? authGateway})
+    : authGateway = authGateway ?? _defaultAuthGateway() {
     _restoreAgeGate();
+    ready = _restoreSession();
   }
 
+  final AuthGateway authGateway;
+  late final Future<void> ready;
   static const _ageGateKey = 'nearbee.age_gate_locked_until';
   bool ageGateLocked = false;
   DateTime? ageGateLockUntil;
   bool authenticated = false;
   bool emailVerified = false;
+  String email = '';
   int onboardingStep = 0;
   String fullName = '';
   String username = '';
   String bio = '';
+  String? gender;
+  bool showGender = false;
   DateTime? dateOfBirth;
   final Set<String> interests = {};
   String occupation = '';
+  final Map<String, String> socialLinks = {};
   bool hasProfilePhoto = false;
   bool locationPermissionHandled = false;
   bool mockLocationGranted = false;
+  bool authRestoreFailed = false;
 
   bool get onboarded => authenticated && emailVerified && onboardingStep >= 5;
+
+  static AuthGateway _defaultAuthGateway() {
+    const apiBaseUrl = String.fromEnvironment('NEARBEE_API_BASE_URL');
+    if (apiBaseUrl.isNotEmpty) {
+      final uri = Uri.tryParse(apiBaseUrl);
+      if (uri == null ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasQuery ||
+          uri.hasFragment ||
+          (uri.path.isNotEmpty && uri.path != '/')) {
+        throw StateError('NEARBEE_API_BASE_URL must be an API origin.');
+      }
+      if (uri.scheme != 'https' && !(kDebugMode && uri.scheme == 'http')) {
+        throw StateError(
+          'NEARBEE_API_BASE_URL must use HTTPS except for local debug HTTP.',
+        );
+      }
+      return ApiAuthGateway(baseUri: uri, storage: SecureAuthTokenStorage());
+    }
+    if (kDebugMode) return MockAuthGateway();
+    return const UnavailableAuthGateway();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final restoredEmailVerified = await authGateway.restoreSession();
+      if (restoredEmailVerified != null) {
+        authRestoreFailed = false;
+        authenticated = true;
+        emailVerified = restoredEmailVerified;
+        email = authGateway.email ?? '';
+        if (restoredEmailVerified) {
+          final profile = await authGateway.loadProfile();
+          if (profile != null) _applyProfile(profile);
+        }
+      }
+    } catch (error) {
+      authRestoreFailed = true;
+      authenticated = false;
+      emailVerified = false;
+      email = '';
+      onboardingStep = 0;
+    } finally {
+      notifyListeners();
+    }
+  }
 
   Future<void> _restoreAgeGate() async {
     final file = File('${Directory.systemTemp.path}/$_ageGateKey');
@@ -51,27 +110,71 @@ class AppSession extends ChangeNotifier {
     ageGateLockUntil = lockUntil;
     authenticated = false;
     emailVerified = false;
+    email = '';
+    onboardingStep = 0;
+    fullName = '';
+    username = '';
+    bio = '';
+    gender = null;
+    showGender = false;
+    dateOfBirth = null;
+    interests.clear();
+    occupation = '';
+    socialLinks.clear();
+    hasProfilePhoto = false;
+    locationPermissionHandled = false;
+    mockLocationGranted = false;
+    notifyListeners();
+    await authGateway.logout();
+  }
+
+  Future<void> register(String email, String password) async {
+    final verified = await authGateway.register(email, password);
+    authRestoreFailed = false;
+    authenticated = true;
+    this.email = authGateway.email ?? email.trim().toLowerCase();
+    emailVerified = verified;
     onboardingStep = 0;
     notifyListeners();
   }
 
-  void startEmailRegistration() {
+  Future<void> signIn(String email, String password) async {
+    final verified = await authGateway.login(email, password);
+    final profile = verified ? await authGateway.loadProfile() : null;
+    authRestoreFailed = false;
     authenticated = true;
-    emailVerified = false;
-    notifyListeners();
-  }
-
-  void signIn() {
-    authenticated = true;
-    emailVerified = true;
+    this.email = authGateway.email ?? email.trim().toLowerCase();
+    emailVerified = verified;
     onboardingStep = 0;
+    if (profile != null) _applyProfile(profile);
     notifyListeners();
   }
 
-  void verifyEmail() {
+  void _applyProfile(AuthProfile profile) {
+    username = profile.username;
+    fullName = profile.fullName;
+    dateOfBirth = DateTime.tryParse(profile.dateOfBirth);
+    occupation = profile.occupation;
+    bio = profile.bio;
+    gender = profile.gender;
+    showGender = profile.showGender;
+    interests
+      ..clear()
+      ..addAll(profile.interests);
+    socialLinks
+      ..clear()
+      ..addAll(profile.socialLinks);
+    onboardingStep = 5;
+  }
+
+  Future<void> verifyEmail(String code) async {
+    await authGateway.verifyEmail(code);
     emailVerified = true;
     notifyListeners();
   }
+
+  Future<void> resendVerification(String email) =>
+      authGateway.resendVerification(email);
 
   void saveBasicDetails({
     required String name,
@@ -105,24 +208,87 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile({required String name, required String bio}) {
-    fullName = name.trim();
-    this.bio = bio.trim();
+  void setProfileBio(String value) {
+    bio = value.trim();
+  }
+
+  Future<void> updateProfile({
+    required String name,
+    required String bio,
+  }) async {
+    final nextName = name.trim();
+    final nextBio = bio.trim();
+    final dob = dateOfBirth;
+    if (dob == null) {
+      throw const AuthGatewayException('date_of_birth_required');
+    }
+    await authGateway.saveProfile(
+      AuthProfile(
+        username: username,
+        fullName: nextName,
+        dateOfBirth:
+            '${dob.year.toString().padLeft(4, '0')}-'
+            '${dob.month.toString().padLeft(2, '0')}-'
+            '${dob.day.toString().padLeft(2, '0')}',
+        occupation: occupation,
+        bio: nextBio,
+        interests: interests.toList(),
+        socialLinks: Map.unmodifiable(socialLinks),
+        gender: gender,
+        showGender: showGender,
+      ),
+    );
+    fullName = nextName;
+    this.bio = nextBio;
     notifyListeners();
   }
 
-  void finishOnboarding({required bool locationGranted}) {
+  Future<void> finishOnboarding({required bool locationGranted}) async {
+    final dob = dateOfBirth;
+    if (dob == null) {
+      throw const AuthGatewayException('date_of_birth_required');
+    }
+    await authGateway.saveProfile(
+      AuthProfile(
+        username: username,
+        fullName: fullName,
+        dateOfBirth:
+            '${dob.year.toString().padLeft(4, '0')}-'
+            '${dob.month.toString().padLeft(2, '0')}-'
+            '${dob.day.toString().padLeft(2, '0')}',
+        occupation: occupation,
+        bio: bio,
+        interests: interests.toList(),
+        socialLinks: Map.unmodifiable(socialLinks),
+        gender: gender,
+        showGender: showGender,
+      ),
+    );
     locationPermissionHandled = true;
     mockLocationGranted = locationGranted;
     onboardingStep = 5;
     notifyListeners();
   }
 
-  void signOut() {
+  Future<void> signOut() async {
     authenticated = false;
     emailVerified = false;
+    email = '';
     onboardingStep = 0;
+    fullName = '';
+    username = '';
+    bio = '';
+    gender = null;
+    showGender = false;
+    dateOfBirth = null;
+    interests.clear();
+    occupation = '';
+    socialLinks.clear();
+    hasProfilePhoto = false;
+    locationPermissionHandled = false;
+    mockLocationGranted = false;
     notifyListeners();
+    await authGateway.logout();
   }
 }
 

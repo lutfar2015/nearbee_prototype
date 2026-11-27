@@ -1,6 +1,6 @@
-# NearBee mobile MVP prototype
+# NearBee mobile app and API foundation
 
-This repository contains the M0/M1 foundation and a usable M2 Discover prototype for iOS 16+ and Android API 26+. The app runs entirely with local sample profiles; it is **not connected to a production backend**.
+This repository contains the Flutter app and an early self-hosted API foundation. Email/password registration, email verification, login, refresh-token rotation, logout, profile onboarding, and health checks have server implementations. The app uses the API when configured and uses prototype auth only in unconfigured debug builds; the product is **not production-ready**.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ This repository contains the M0/M1 foundation and a usable M2 Discover prototype
    flutter run
    ```
 
-3. Use **Create account** to walk through mock email verification and onboarding. The mock verification accepts any six-digit code. Choosing **Allow** on the location priming page demonstrates sample Discover; **Not now** demonstrates the permission state. The Discover overflow menu can switch between loading, empty, error, offline and permission examples.
+3. Without an API URL, debug builds use mock email verification (any six-digit code) and fixture onboarding. Choosing **Allow** on the location priming page demonstrates sample Discover; **Not now** demonstrates the permission state. The Discover overflow menu can switch between loading, empty, error, offline and permission examples.
 
 To run checks:
 
@@ -23,12 +23,48 @@ flutter analyze
 flutter test
 ```
 
+## API foundation (self-hosted)
+
+The API uses Node.js 22, Fastify, PostgreSQL/PostGIS, and Redis. Start the local
+infrastructure from `server/` with `docker compose up -d`, copy
+`server/.env.example` to `server/.env`, replace the JWT/OTP secrets with
+independent random values, and configure a real SMTP URL and sender address.
+Then run:
+
+```sh
+cd server
+npm ci
+npm run db:migrate
+npm run dev
+```
+
+The liveness endpoint is `GET /health/live`; readiness is `GET /health/ready`
+and checks PostgreSQL and Redis. Authentication routes are `POST /v1/auth/register`,
+`/login`, `/verify-email`, `/resend-verification`, `/refresh`, and `/logout`.
+To connect the Flutter app, pass the API origin at build/run time:
+
+```sh
+flutter run --dart-define=NEARBEE_API_BASE_URL=https://api.example.com
+```
+
+In debug, an omitted URL explicitly selects the prototype auth gateway. A
+non-debug build without the URL cannot create a mock account. API refresh tokens
+are stored using iOS Keychain and Android Keystore-backed AES-GCM storage.
+`GET`/`PUT /v1/me/profile` restores and saves onboarding profile data. For local
+Android emulator testing, run `adb reverse tcp:8080 tcp:8080` and use
+`http://127.0.0.1:8080`; local HTTP is permitted only in debug.
+
+Production deployment must provide managed secrets, TLS termination, backups,
+migrations, monitoring, and a reviewed network policy; the local Compose
+credentials are for development only.
+
 ## Implementation boundaries
 
-- Authentication, email verification, OAuth, profile photo selection, notification permission and location permission are UI-only mocks.
+- OAuth, password reset, profile photo upload, notification permission and location permission are not integrated. The debug-only mock auth gateway remains for prototype/demo use.
 - Discovery profiles are fixtures. The API-facing `NearbyProfile` and `DiscoveryRepository` contain no coordinates, proximity measurements or bearing. `sendPresenceHeartbeat()` is intentionally a command without location arguments; a future trusted platform/backend integration must be designed separately and must never return another person's location.
 - Availability, nearby/recent results, history clearing and discovery updates use an in-memory mock repository. There is no network client or analytics SDK.
-- Social tabs outside Discover are navigation placeholders. There is no real account creation, email delivery, location access, presence service, messaging, or production-ready backend implementation.
+- Feed and Profile render fixture-backed prototypes; their social actions are local or informational only. Search, Notifications, Messages, Settings, and other unfinished destinations remain placeholders.
+- The API includes email/password auth, profile onboarding, and a baseline runtime, but it does not yet expose social, content, messaging, admin, account-deletion, or discovery endpoints. OAuth and password reset remain unimplemented. The mobile app's Feed, Profile social actions, and Discover still use fixtures.
 
 ## Design tokens and accessibility
 
